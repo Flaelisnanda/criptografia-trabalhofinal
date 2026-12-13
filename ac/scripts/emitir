@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -lt 3 ]; then
+  echo "Uso: emitir <servidor|usuario> <arquivo_csr> <arquivo_saida_pem>" >&2
+  exit 1
+fi
+
+TIPO="$1"
+CSR="$2"
+SAIDA="$3"
+SENHA_AC_INTER="${SENHA_AC_INTER:?SENHA_AC_INTER não definida}"
+export SENHA_AC_INTER
+
+# 1. Prova de posse (assinatura do CSR)
+if ! openssl req -in "$CSR" -noout -verify >/dev/null 2>&1; then
+  echo "RECUSADO: assinatura do CSR inválida (falha na prova de posse)." >&2
+  exit 1
+fi
+
+# 2. Recusar CSR que peça CA:TRUE
+if openssl req -in "$CSR" -noout -text 2>/dev/null | grep -qiE "CA:[[:space:]]*TRUE"; then
+  echo "RECUSADO: CSR solicita CA:TRUE (proibido)." >&2
+  exit 1
+fi
+
+CN="$(openssl req -in "$CSR" -noout -subject -nameopt RFC2253 | sed -n 's/.*CN=\([^,]*\).*/\1/p')"
+if [ -z "$CN" ]; then
+  echo "RECUSADO: CSR sem Common Name (CN)." >&2
+  exit 1
+fi
+
+EXTFILE="$(mktemp)"
+trap 'rm -f "$EXTFILE"' EXIT
+
+if [ "$TIPO" = "servidor" ]; then
+  cat > "$EXTFILE" <<EOF
+basicConstraints = critical, CA:FALSE
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:mensageiro.lab
+EOF
+elif [ "$TIPO" = "usuario" ]; then
+  cat > "$EXTFILE" <<EOF
+basicConstraints = critical, CA:FALSE
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage = critical, digitalSignature
+extendedKeyUsage = clientAuth
+subjectAltName = email:${CN}@cerradosaude.lab
+EOF
+else
+  echo "ERRO: tipo inválido '$TIPO' (use 'servidor' ou 'usuario')." >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$SAIDA")"
+openssl ca -batch -config /ac/openssl/intermediaria.cnf \
+  -extfile "$EXTFILE" -days 90 -notext -md sha256 \
+  -passin env:SENHA_AC_INTER -in "$CSR" -out "$SAIDA"
+
+echo "[OK] Certificado ($TIPO) emitido para CN=${CN} em ${SAIDA}"

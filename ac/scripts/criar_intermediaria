@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SENHA_AC_RAIZ="${SENHA_AC_RAIZ:?SENHA_AC_RAIZ não definida}"
+SENHA_AC_INTER="${SENHA_AC_INTER:?SENHA_AC_INTER não definida}"
+export SENHA_AC_RAIZ SENHA_AC_INTER
+
+DIR="/ac/dados/intermediaria"
+rm -rf "$DIR"
+mkdir -p "$DIR"/{certs,crl,csr,newcerts,private}
+chmod 700 "$DIR/private"
+touch "$DIR/index.txt"
+echo "2000" > "$DIR/serial"
+echo "2000" > "$DIR/crlnumber"
+
+# 1. Chave ECDSA P-256 da intermediária (protegida por senha)
+openssl ecparam -name prime256v1 -genkey -noout | \
+  openssl pkey -aes256 -passout env:SENHA_AC_INTER -out "$DIR/private/intermediaria.key"
+chmod 400 "$DIR/private/intermediaria.key"
+
+# 2. CSR da intermediária
+openssl req -config /ac/openssl/intermediaria.cnf -new -sha256 \
+  -key "$DIR/private/intermediaria.key" -passin env:SENHA_AC_INTER \
+  -subj "/C=BR/ST=GO/O=Rede Cerrado Saude/CN=AC Intermediaria Mensageiro" \
+  -out "$DIR/csr/intermediaria.csr"
+
+# 3. AC Raiz assina a intermediária com CA:TRUE, pathlen:0 (última vez que raiz.key é usada!)
+openssl ca -batch -config /ac/openssl/raiz.cnf \
+  -extensions v3_intermediaria -days 1825 -notext -md sha384 \
+  -passin env:SENHA_AC_RAIZ \
+  -in "$DIR/csr/intermediaria.csr" \
+  -out "$DIR/certs/intermediaria.pem"
+
+cp "$DIR/certs/intermediaria.pem" /pki/intermediaria.pem
+cat "$DIR/certs/intermediaria.pem" /ac/dados/raiz/certs/raiz.pem > /pki/ca-chain.pem
+
+/ac/scripts/gerar_lcr
+echo "[OK] AC Intermediária criada: /pki/intermediaria.pem"

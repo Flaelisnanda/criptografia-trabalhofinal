@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -lt 1 ]; then
+  echo "Uso: revogar <numero_de_serie_ou_usuario>" >&2
+  exit 1
+fi
+
+ALVO="$1"
+SENHA_AC_INTER="${SENHA_AC_INTER:?SENHA_AC_INTER não definida}"
+export SENHA_AC_INTER
+
+if [ -f "/pki/certs/${ALVO}.pem" ]; then
+  SERIAL="$(openssl x509 -in "/pki/certs/${ALVO}.pem" -noout -serial | cut -d= -f2 | tr '[:lower:]' '[:upper:]')"
+else
+  SERIAL="$(echo "$ALVO" | tr '[:lower:]' '[:upper:]')"
+fi
+
+CERT_FILE="/ac/dados/intermediaria/newcerts/${SERIAL}.pem"
+openssl ca -config /ac/openssl/intermediaria.cnf \
+  -revoke "$CERT_FILE" -crl_reason keyCompromise -passin env:SENHA_AC_INTER
+
+/ac/scripts/gerar_lcr
+echo "[OK] Certificado ${SERIAL} revogado e LCR atualizada."

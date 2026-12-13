@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SENHA_AC_INTER="${SENHA_AC_INTER:?SENHA_AC_INTER não definida}"
+export SENHA_AC_INTER
+
+INTER_CRL="/ac/dados/intermediaria/crl/intermediaria.crl.pem"
+RAIZ_CRL="/ac/dados/raiz/crl/raiz.crl.pem"
+
+openssl ca -config /ac/openssl/intermediaria.cnf \
+  -gencrl -passin env:SENHA_AC_INTER -out "$INTER_CRL"
+
+TMP_CRL="$(mktemp)"
+cat "$RAIZ_CRL" "$INTER_CRL" > "$TMP_CRL"
+chmod 644 "$TMP_CRL"
+mv "$TMP_CRL" /pki/crl.pem
+echo "[OK] LCR combinada publicada em /pki/crl.pem"

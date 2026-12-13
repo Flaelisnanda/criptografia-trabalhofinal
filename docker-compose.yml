@@ -1,0 +1,75 @@
+services:
+  ac:
+    build: ./ac
+    command: sleep infinity
+    environment:
+      - MATRICULA=${MATRICULA:-2026000000}
+      - SENHA_AC_RAIZ=${SENHA_AC_RAIZ:-SenhaAcRaiz#2026}
+      - SENHA_AC_INTER=${SENHA_AC_INTER:-SenhaAcInter#2026}
+      - SENHA_SERVIDOR_TLS=${SENHA_SERVIDOR_TLS:-SenhaServidorTls#2026}
+    volumes:
+      - dados_ac:/ac/dados
+      - pki_publico:/pki
+      - proxy_certs:/proxy_certs
+    networks:
+      - mensageiro
+
+  servidor:
+    build: ./servidor
+    expose:
+      - "5000"
+    volumes:
+      - dados_servidor:/dados
+    networks:
+      - mensageiro
+
+  proxy:
+    build: ./proxy
+    depends_on:
+      - servidor
+    ports:
+      - "${PROXY_HOST_PORT:-8443}:8443"
+    environment:
+      - SENHA_SERVIDOR_TLS=${SENHA_SERVIDOR_TLS:-SenhaServidorTls#2026}
+    volumes:
+      - pki_publico:/etc/nginx/pki:ro
+      - proxy_certs:/etc/nginx/certs:ro
+    networks:
+      mensageiro:
+        aliases:
+          - mensageiro.lab
+
+  cliente:
+    build: ./cliente
+    command: sleep infinity
+    depends_on:
+      - proxy
+    environment:
+      - MENSAGEIRO_URL=https://mensageiro.lab:8443
+      - PKI_DIR=/pki
+      - DADOS_BASE=/dados
+      - SRV_VOLUME=/srv_volume
+      - SENHA_ALICE=${SENHA_ALICE:-SenhaAlice#2026}
+      - SENHA_BRUNO=${SENHA_BRUNO:-SenhaBruno#2026}
+      - SENHA_EVA=${SENHA_EVA:-SenhaEva#2026}
+    volumes:
+      - dados_alice:/dados/alice
+      - dados_bruno:/dados/bruno
+      - dados_eva:/dados/eva
+      - pki_publico:/pki
+      - dados_servidor:/srv_volume
+    networks:
+      - mensageiro
+
+networks:
+  mensageiro:
+    driver: bridge
+
+volumes:
+  dados_ac:
+  dados_servidor:
+  dados_alice:
+  dados_bruno:
+  dados_eva:
+  pki_publico:
+  proxy_certs:

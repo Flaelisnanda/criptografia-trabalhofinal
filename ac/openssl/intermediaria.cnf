@@ -1,0 +1,40 @@
+[ ca ]
+default_ca = CA_inter
+
+[ CA_inter ]
+dir               = /ac/dados/intermediaria
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+database          = $dir/index.txt
+serial            = $dir/serial
+crlnumber         = $dir/crlnumber
+private_key       = $dir/private/intermediaria.key
+certificate       = $dir/certs/intermediaria.pem
+default_md        = sha256
+default_days      = 90
+default_crl_days  = 30
+preserve          = no
+unique_subject    = no
+copy_extensions   = none
+policy            = policy_inter
+crl_extensions    = crl_ext
+
+[ policy_inter ]
+countryName             = optional
+stateOrProvinceName     = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+default_md          = sha256
+distinguished_name  = req_distinguished_name
+string_mask         = utf8only
+
+[ req_distinguished_name ]
+commonName = Common Name
+
+[ crl_ext ]
+authorityKeyIdentifier  = keyid:always

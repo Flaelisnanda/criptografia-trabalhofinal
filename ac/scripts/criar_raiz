@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MATRICULA="${MATRICULA:-2026000000}"
+SENHA_AC_RAIZ="${SENHA_AC_RAIZ:?SENHA_AC_RAIZ não definida}"
+export SENHA_AC_RAIZ
+
+DIR="/ac/dados/raiz"
+rm -rf "$DIR"
+mkdir -p "$DIR"/{certs,crl,newcerts,private}
+chmod 700 "$DIR/private"
+touch "$DIR/index.txt"
+echo "1000" > "$DIR/serial"
+echo "1000" > "$DIR/crlnumber"
+mkdir -p /pki/csrs /pki/certs
+
+# 1. Chave ECDSA P-384 cifrada com AES-256
+openssl ecparam -name secp384r1 -genkey -noout | \
+  openssl pkey -aes256 -passout env:SENHA_AC_RAIZ -out "$DIR/private/raiz.key"
+chmod 400 "$DIR/private/raiz.key"
+
+# 2. Certificado autoassinado de 10 anos com CN exigido pelo PDF
+openssl req -config /ac/openssl/raiz.cnf \
+  -key "$DIR/private/raiz.key" -passin env:SENHA_AC_RAIZ \
+  -new -x509 -days 3650 -sha384 -extensions v3_ca \
+  -subj "/C=BR/ST=GO/O=Rede Cerrado Saude/CN=AC Raiz Mensageiro ${MATRICULA}" \
+  -out "$DIR/certs/raiz.pem"
+
+# 3. LCR inicial da raiz e publicação do certificado público
+openssl ca -config /ac/openssl/raiz.cnf -gencrl -passin env:SENHA_AC_RAIZ -out "$DIR/crl/raiz.crl.pem"
+cp "$DIR/certs/raiz.pem" /pki/raiz.pem
+echo "[OK] AC Raiz criada: /pki/raiz.pem"

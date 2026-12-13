@@ -1,0 +1,27 @@
+# Segredos e variáveis locais (NUNCA versionar)
+.env
+*.key
+*.pem
+*.crt
+*.csr
+*.crl
+*.enc
+*.db
+*.log
+
+# Volumes locais e script auxiliar de gravação
+volumes/
+demo.ps1
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

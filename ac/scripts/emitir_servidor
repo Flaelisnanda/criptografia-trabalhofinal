@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SENHA_SERVIDOR_TLS="${SENHA_SERVIDOR_TLS:?SENHA_SERVIDOR_TLS não definida}"
+export SENHA_SERVIDOR_TLS
+
+mkdir -p /proxy_certs /pki/csrs /pki/certs
+
+openssl ecparam -name prime256v1 -genkey -noout | \
+  openssl pkey -aes256 -passout env:SENHA_SERVIDOR_TLS -out /proxy_certs/servidor.key
+chmod 644 /proxy_certs/servidor.key
+
+openssl req -new -sha256 \
+  -key /proxy_certs/servidor.key -passin env:SENHA_SERVIDOR_TLS \
+  -subj "/C=BR/ST=GO/O=Rede Cerrado Saude/CN=mensageiro.lab" \
+  -addext "subjectAltName=DNS:mensageiro.lab" \
+  -out /pki/csrs/servidor.csr
+
+/ac/scripts/emitir servidor /pki/csrs/servidor.csr /proxy_certs/servidor.pem
+cat /proxy_certs/servidor.pem /pki/intermediaria.pem > /proxy_certs/servidor-chain.pem
+cp /proxy_certs/servidor.pem /pki/certs/servidor.pem
+echo "[OK] Certificado do servidor pronto em /proxy_certs/servidor-chain.pem"

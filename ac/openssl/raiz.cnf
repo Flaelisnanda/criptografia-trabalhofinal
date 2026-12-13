@@ -1,0 +1,52 @@
+[ ca ]
+default_ca = CA_raiz
+
+[ CA_raiz ]
+dir               = /ac/dados/raiz
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+database          = $dir/index.txt
+serial            = $dir/serial
+crlnumber         = $dir/crlnumber
+private_key       = $dir/private/raiz.key
+certificate       = $dir/certs/raiz.pem
+default_md        = sha384
+default_days      = 3650
+default_crl_days  = 365
+preserve          = no
+unique_subject    = no
+policy            = policy_raiz
+crl_extensions    = crl_ext
+
+[ policy_raiz ]
+countryName             = optional
+stateOrProvinceName     = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+default_md          = sha384
+distinguished_name  = req_distinguished_name
+string_mask         = utf8only
+x509_extensions     = v3_ca
+
+[ req_distinguished_name ]
+commonName = Common Name
+
+[ v3_ca ]
+subjectKeyIdentifier    = hash
+authorityKeyIdentifier  = keyid:always,issuer
+basicConstraints        = critical, CA:TRUE
+keyUsage                = critical, keyCertSign, cRLSign
+
+[ v3_intermediaria ]
+subjectKeyIdentifier    = hash
+authorityKeyIdentifier  = keyid:always,issuer
+basicConstraints        = critical, CA:TRUE, pathlen:0
+keyUsage                = critical, keyCertSign, cRLSign
+
+[ crl_ext ]
+authorityKeyIdentifier  = keyid:always
